@@ -2,6 +2,11 @@
 
 All notable changes to BUSY Bar for Home Assistant are documented here.
 
+## Unreleased
+
+- Stop clearing the display before every draw, which made effects flicker. Elements are updated in place by id; vanished rectangles are blanked.
+- Clear only Home Assistant's own content, and treat clearing an already empty display as success.
+
 ## 0.3.0
 
 ### Breaking change: unique integration domain

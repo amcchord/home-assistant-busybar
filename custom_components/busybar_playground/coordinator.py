@@ -64,6 +64,44 @@ class BusyBarData:
 type BusyBarConfigEntry = ConfigEntry["BusyBarCoordinator"]
 
 
+def _element_key(element: dict[str, Any]) -> tuple[str, str]:
+    return element.get("display", "front"), element["id"]
+
+
+def merge_elements(
+    drawn: dict[tuple[str, str], str] | None, elements: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], bool]:
+    """Return elements to send and whether the display must be cleared first.
+
+    The firmware merges draws by element id, so clearing before every draw only
+    causes visible flicker. Vanished rectangles are overwritten by a transparent
+    pixel; any other vanished element still requires a clear.
+    """
+    if drawn is None:
+        return elements, True
+    present = {_element_key(element) for element in elements}
+    vanished = [key for key in drawn if key not in present]
+    if any(drawn[key] != "rectangle" for key in vanished):
+        return elements, True
+    blanks = [
+        {
+            "id": element_id,
+            "type": "rectangle",
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1,
+            "fill": "solid",
+            "fill_colors": ["#00000000"],
+            "border_width": 0,
+            "border_color": "#00000000",
+            "display": display,
+        }
+        for display, element_id in vanished
+    ]
+    return [*blanks, *elements], False
+
+
 class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
     """Keep a BUSY Bar in sync and serialize display commands."""
 
@@ -90,6 +128,7 @@ class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
         self._stream_listeners: list[Callable[[BusyBarStreamEvent], None]] = []
         self._stream_failures = 0
         self._draw_lock = asyncio.Lock()
+        self._drawn_elements: dict[tuple[str, str], str] | None = None
         self._asset_digests: dict[str, str] = {}
         self._shutdown = False
         self.display_manager = BusyBarDisplayManager(
@@ -354,24 +393,45 @@ class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
 
     async def _async_draw_immediate(self, payload: dict[str, Any]) -> None:
         """Draw one compositor-selected layer immediately."""
-        payload = {**payload, "application_name": APPLICATION_NAME}
         async with self._draw_lock:
+            elements, clear = merge_elements(self._drawn_elements, payload["elements"])
+            drawn = {
+                _element_key(element): element["type"]
+                for element in payload["elements"]
+            }
+            # Unknown device state until the draw succeeds.
+            self._drawn_elements = None
+            if clear:
+                await self._async_command(
+                    self._async_clear_owned(), "clear the display"
+                )
             await self._async_command(
                 self.api.display_draw(
-                    payload,
-                    clear_before_draw=True,
+                    {
+                        **payload,
+                        "application_name": APPLICATION_NAME,
+                        "elements": elements,
+                    },
                     sanitize_text=True,
                 ),
                 "draw on the display",
             )
+            self._drawn_elements = drawn
 
     async def _async_clear_immediate(self) -> None:
         """Clear Home Assistant-owned display elements immediately."""
         async with self._draw_lock:
-            await self._async_command(
-                self.api.display_clear(application_name=APPLICATION_NAME),
-                "clear the display",
-            )
+            self._drawn_elements = None
+            await self._async_command(self._async_clear_owned(), "clear the display")
+
+    async def _async_clear_owned(self) -> None:
+        """Clear Home Assistant content without touching other applications."""
+        try:
+            await self.api.display_clear(application_name=APPLICATION_NAME)
+        except BusyBarAPIError as err:
+            # Already empty, for example after the element timeouts ran out.
+            if "not displaying anything" not in str(err.error):
+                raise
 
     async def async_draw(
         self,
