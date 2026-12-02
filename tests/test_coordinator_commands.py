@@ -5,7 +5,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from busylib.exceptions import BusyBarAPIError
 
-from custom_components.busybar_playground.coordinator import BusyBarCoordinator
+from custom_components.busybar_playground.const import APPLICATION_NAME
+from custom_components.busybar_playground.coordinator import (
+    BusyBarCoordinator,
+    merge_elements,
+)
 
 
 def _bare_coordinator() -> BusyBarCoordinator:
@@ -78,3 +82,41 @@ async def test_stopping_finished_audio_is_idempotent() -> None:
         )
     )
     await coordinator.async_stop_sound()
+
+
+def _element(element_id: str, kind: str = "rectangle") -> dict[str, str]:
+    return {"id": element_id, "type": kind}
+
+
+def test_unchanged_frames_are_drawn_without_clearing() -> None:
+    """Animation frames reuse element ids, so no clear (and no flicker)."""
+    frame = [_element("background"), _element("message", "text")]
+    drawn = {("front", "background"): "rectangle", ("front", "message"): "text"}
+    assert merge_elements(None, frame) == (frame, True)
+    assert merge_elements(drawn, frame) == (frame, False)
+
+
+def test_vanished_rectangles_are_blanked_and_other_elements_cleared() -> None:
+    """Stale rectangles become transparent; stale text needs a real clear."""
+    frame = [_element("background")]
+    elements, clear = merge_elements({("front", "spark-1"): "rectangle"}, frame)
+    assert not clear
+    assert elements[0]["id"] == "spark-1"
+    assert elements[0]["fill_colors"] == ["#00000000"]
+    assert elements[1:] == frame
+    assert merge_elements({("front", "message"): "text"}, frame) == (frame, True)
+
+
+async def test_clearing_is_scoped_and_tolerates_an_empty_display() -> None:
+    """Only Home Assistant content is cleared; nothing to clear is fine."""
+    coordinator = _bare_coordinator()
+    coordinator.api.display_clear = AsyncMock(
+        side_effect=BusyBarAPIError(
+            "this application_name is currently not displaying anything",
+            status_code=400,
+        )
+    )
+    await coordinator._async_clear_owned()
+    coordinator.api.display_clear.assert_awaited_once_with(
+        application_name=APPLICATION_NAME
+    )
