@@ -472,3 +472,16 @@ show_qr:
 delete_assets:
   fields:
     device_id: *device
+
+launch_app:
+  fields:
+    device_id: *device
+    app_id:
+      required: true
+      example: app.busy.weather
+      selector:
+        text:
+
+quit_app:
+  fields:
+    device_id: *device

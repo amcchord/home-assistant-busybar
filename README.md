@@ -56,7 +56,7 @@ Then go to **Settings → Devices & services → Add integration**, search for *
 | Binary sensors | Busy, timer paused, charging, update available |
 | Event entities | OK, Back, Start, encoder, mode switch, timer lifecycle |
 | Images | Live front-screen preview and on-demand rear-screen preview |
-| Controls | Brightness, volume, status scene, quick message, auto brightness/update, update window, Bluetooth, smart-home switch |
+| Controls | Brightness, volume, status scene, installed app launcher, quick message, auto brightness/update, update window, Bluetooth, smart-home switch |
 | Buttons | Timer transport, celebration, display clear, update check/abort, smart-home pairing start/stop |
 | Media and notifications | Native media player, native notify entity, legacy per-device notify service |
 | Update | Firmware update entity with progress and release notes |
@@ -105,6 +105,7 @@ Home Assistant exposes every action through the visual automation editor. Highli
 - `busybar_playground.play_preset`, `play_effect`, and `play_game`;
 - `busybar_playground.show_media`, `play_media`, `show_qr`, `play_sound`, and `stop_sound`;
 - `busybar_playground.start_focus`, `set_profile`, and `send_key`;
+- `busybar_playground.launch_app` and `quit_app` for apps installed on the device;
 - `busybar_playground.check_update`, `abort_update`, `clear_display`, and `delete_assets`.
 
 Try an opinionated default:

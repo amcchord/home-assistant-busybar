@@ -3,9 +3,14 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from busylib.exceptions import BusyBarAPIError
+from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.busybar_playground.coordinator import BusyBarCoordinator
+from custom_components.busybar_playground.coordinator import (
+    BusyBarCoordinator,
+    parse_apps,
+)
 
 
 def _bare_coordinator() -> BusyBarCoordinator:
@@ -78,3 +83,36 @@ async def test_stopping_finished_audio_is_idempotent() -> None:
         )
     )
     await coordinator.async_stop_sound()
+
+
+def test_app_list_is_reduced_to_ids_and_names() -> None:
+    """Entries without an id are skipped and a missing name falls back to it."""
+    assert parse_apps({"apps": [{"id": "a", "name": "A"}, {"id": "b"}, {}]}) == (
+        ("a", "A"),
+        ("b", "b"),
+    )
+    with pytest.raises(ValueError, match="app list"):
+        parse_apps({})
+
+
+async def test_launch_conflict_reports_the_device_reason() -> None:
+    """A refused launch surfaces what the firmware said."""
+    coordinator = _bare_coordinator()
+    coordinator.async_cancel_effect = AsyncMock()
+    coordinator.async_cancel_game = AsyncMock()
+    coordinator.api.api_request = AsyncMock(
+        side_effect=BusyBarAPIError(
+            "A higher-priority application is already running", status_code=409
+        )
+    )
+    with pytest.raises(HomeAssistantError, match="higher-priority"):
+        await coordinator.async_launch_app("app.busy.weather")
+
+
+async def test_quitting_without_a_running_app_is_idempotent() -> None:
+    """Quit is safe to call from automations when nothing is running."""
+    coordinator = _bare_coordinator()
+    coordinator.api.api_request = AsyncMock(
+        side_effect=BusyBarAPIError("Application is not running", status_code=409)
+    )
+    await coordinator.async_quit_app()

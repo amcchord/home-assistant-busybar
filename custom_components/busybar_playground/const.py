@@ -62,6 +62,8 @@ SERVICE_SHOW_MEDIA: Final = "show_media"
 SERVICE_PLAY_MEDIA: Final = "play_media"
 SERVICE_SHOW_QR: Final = "show_qr"
 SERVICE_DELETE_ASSETS: Final = "delete_assets"
+SERVICE_LAUNCH_APP: Final = "launch_app"
+SERVICE_QUIT_APP: Final = "quit_app"
 
 EFFECTS: Final = (
     "rainbow",
