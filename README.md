@@ -160,7 +160,7 @@ See [automation recipes](docs/automations.md) for YAML examples, event payloads,
 - Home Assistant 2025.12 or newer.
 - HACS 2.x.
 - BUSY Bar firmware with the local HTTP API. Hardware development and validation use firmware **1.1.1** with API **25.0.0**.
-- [`busylib`](https://github.com/busy-app/busylib-py) 1.3.0, pinned and tested in CI.
+- [`busylib`](https://github.com/busy-app/busylib-py) 2.6.1, pinned and tested in CI.
 - Local media conversion requires the same FFmpeg support Home Assistant uses for media workflows.
 
 Features unavailable on older firmware fail gracefully where practical. The integration never initiates firmware installation unless you explicitly press Install on the update entity.

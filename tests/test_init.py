@@ -44,7 +44,14 @@ async def test_setup_and_unload_entry(hass: HomeAssistant) -> None:
     )
     timer = types.BusySnapshot.model_validate(
         {
-            "snapshot": {"type": "NOT_STARTED"},
+            "snapshot": {
+                "type": "NOT_STARTED",
+                "busy_bar_settings": {
+                    "theme": "busy",
+                    "show_work_phase_only": False,
+                    "trigger_smart_home": True,
+                },
+            },
             "snapshot_timestamp_ms": 1,
         }
     )

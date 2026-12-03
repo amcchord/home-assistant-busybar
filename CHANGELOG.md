@@ -2,6 +2,10 @@
 
 All notable changes to BUSY Bar for Home Assistant are documented here.
 
+## Unreleased
+
+- Require `busylib` 2.6.1, the version used by Home Assistant's built-in `busybar` integration.
+
 ## 0.3.0
 
 ### Breaking change: unique integration domain
