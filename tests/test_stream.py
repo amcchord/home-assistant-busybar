@@ -12,6 +12,12 @@ from custom_components.busybar_playground.stream import (
     timer_transition_events,
 )
 
+SETTINGS = {
+    "theme": "busy",
+    "show_work_phase_only": False,
+    "trigger_smart_home": True,
+}
+
 
 def test_parse_every_input_shape_including_proto_defaults() -> None:
     """Default-valued protobuf enums still map to OK, press, and Busy."""
@@ -41,6 +47,7 @@ def test_parse_gzip_timer_and_transitions() -> None:
             "card_id": "00000000-0000-0000-0000-000000000001",
             "time_left_ms": 60_000,
             "is_paused": False,
+            "busy_bar_settings": SETTINGS,
         },
         "snapshot_timestamp_ms": 123,
     }
@@ -70,13 +77,14 @@ def test_finished_timer_transition() -> None:
                 "card_id": "00000000-0000-0000-0000-000000000001",
                 "time_left_ms": 500,
                 "is_paused": False,
+                "busy_bar_settings": SETTINGS,
             },
             "snapshot_timestamp_ms": 1,
         }
     )
     current = types.BusySnapshot.model_validate(
         {
-            "snapshot": {"type": "NOT_STARTED"},
+            "snapshot": {"type": "NOT_STARTED", "busy_bar_settings": SETTINGS},
             "snapshot_timestamp_ms": 2,
         }
     )
