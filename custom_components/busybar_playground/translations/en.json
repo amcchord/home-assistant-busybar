@@ -136,6 +136,9 @@
       "volume": {"name": "Volume"}
     },
     "select": {
+      "app": {
+        "name": "App"
+      },
       "scene": {
         "name": "Status scene",
         "state": {
@@ -412,6 +415,8 @@
         "priority": {"name": "Priority", "description": "Display ownership priority."}
       }
     },
+    "launch_app": {"name": "Launch app", "description": "Launches an app installed on the BUSY Bar.", "fields": {"device_id": {"name": "Devices", "description": "One or more BUSY Bars."}, "app_id": {"name": "App ID", "description": "Identifier of the installed app, such as app.busy.weather."}}},
+    "quit_app": {"name": "Quit app", "description": "Quits the app running on the BUSY Bar.", "fields": {"device_id": {"name": "Devices", "description": "One or more BUSY Bars."}}},
     "delete_assets": {
       "name": "Delete Home Assistant assets",
       "description": "Deletes only media uploaded under this integration's device namespace.",

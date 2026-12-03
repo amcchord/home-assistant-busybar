@@ -88,6 +88,9 @@ async def test_setup_and_unload_entry(hass: HomeAssistant) -> None:
     api.smart_home_switch = AsyncMock(
         return_value=types.SmartHomeSwitchState(state=False)
     )
+    api.api_request = AsyncMock(
+        return_value={"apps": [{"id": "app.busy.weather", "name": "Weather"}]}
+    )
     api.aclose = AsyncMock()
 
     entry = MockConfigEntry(
@@ -145,6 +148,10 @@ async def test_setup_and_unload_entry(hass: HomeAssistant) -> None:
         assert hass.states.get("update.office_bar_firmware").state == "on"
         assert hass.states.get("button.office_bar_start_smart_home_pairing") is not None
 
+        app_select = hass.states.get("select.office_bar_app")
+        assert app_select.attributes["options"] == ["Weather"]
+        assert app_select.attributes["app_ids"] == {"Weather": "app.busy.weather"}
+
         coordinator = entry.runtime_data
         coordinator.async_play_preset = AsyncMock()
         device_id = next(
@@ -165,6 +172,23 @@ async def test_setup_and_unload_entry(hass: HomeAssistant) -> None:
         coordinator.async_play_preset.assert_awaited_once_with(
             "welcome_home", message="HI!"
         )
+
+        api.api_request.reset_mock()
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": "select.office_bar_app", "option": "Weather"},
+            blocking=True,
+        )
+        api.api_request.assert_any_await(
+            "POST", "/api/apps/launch", params={"app_id": "app.busy.weather"}
+        )
+
+        coordinator.async_quit_app = AsyncMock()
+        await hass.services.async_call(
+            DOMAIN, "quit_app", {"device_id": [device_id]}, blocking=True
+        )
+        coordinator.async_quit_app.assert_awaited_once_with()
 
         coordinator.default_priority = 37
         coordinator.async_draw = AsyncMock()

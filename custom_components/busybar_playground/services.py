@@ -21,11 +21,13 @@ from .const import (
     SERVICE_CLEAR_DISPLAY,
     SERVICE_DELETE_ASSETS,
     SERVICE_DRAW,
+    SERVICE_LAUNCH_APP,
     SERVICE_PLAY_EFFECT,
     SERVICE_PLAY_GAME,
     SERVICE_PLAY_MEDIA,
     SERVICE_PLAY_PRESET,
     SERVICE_PLAY_SOUND,
+    SERVICE_QUIT_APP,
     SERVICE_SEND_KEY,
     SERVICE_SET_PROFILE,
     SERVICE_SHOW_MEDIA,
@@ -125,6 +127,7 @@ KEY_SCHEMA = BASE_SCHEMA.extend(
         )
     }
 )
+LAUNCH_APP_SCHEMA = BASE_SCHEMA.extend({vol.Required("app_id"): cv.string})
 DRAW_SCHEMA = BASE_SCHEMA.extend(
     {
         vol.Required("payload"): dict,
@@ -498,7 +501,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
             hass, call, lambda coordinator: coordinator.async_delete_assets()
         )
 
+    async def launch_app(call: ServiceCall) -> None:
+        await _for_each(
+            hass,
+            call,
+            lambda coordinator: coordinator.async_launch_app(call.data["app_id"]),
+        )
+
+    async def quit_app(call: ServiceCall) -> None:
+        await _for_each(hass, call, lambda coordinator: coordinator.async_quit_app())
+
     registrations = (
+        (SERVICE_LAUNCH_APP, launch_app, LAUNCH_APP_SCHEMA),
+        (SERVICE_QUIT_APP, quit_app, BASE_SCHEMA),
         (SERVICE_SHOW_MESSAGE, show_message, MESSAGE_SCHEMA),
         (SERVICE_SHOW_PROGRESS, show_progress, PROGRESS_SCHEMA),
         (SERVICE_PLAY_EFFECT, play_effect, EFFECT_SCHEMA),

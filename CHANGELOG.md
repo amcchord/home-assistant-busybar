@@ -2,6 +2,10 @@
 
 All notable changes to BUSY Bar for Home Assistant are documented here.
 
+## Unreleased
+
+- Add `launch_app` and `quit_app` actions and an App selector for apps installed on the device; the selector lists their identifiers in its `app_ids` attribute.
+
 ## 0.3.0
 
 ### Breaking change: unique integration domain

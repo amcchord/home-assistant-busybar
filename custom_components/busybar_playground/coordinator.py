@@ -59,9 +59,22 @@ class BusyBarData:
     autoupdate: types.AutoupdateSettings | None
     smart_home: types.SmartHomeSwitchState | None
     screen_revision: int = 0
+    apps: tuple[tuple[str, str], ...] = ()
 
 
 type BusyBarConfigEntry = ConfigEntry["BusyBarCoordinator"]
+
+
+def parse_apps(response: Any) -> tuple[tuple[str, str], ...]:
+    """Return (id, name) pairs from an installed-apps response."""
+    entries = response.get("apps") if isinstance(response, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("unexpected app list response")
+    return tuple(
+        (app["id"], app.get("name") or app["id"])
+        for app in entries
+        if isinstance(app, dict) and app.get("id")
+    )
 
 
 class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
@@ -119,6 +132,7 @@ class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
                 update_status,
                 autoupdate,
                 smart_home,
+                apps_result,
             ) = await asyncio.gather(
                 collect_device_snapshot(self.api),
                 self.api.busy_snapshot(),
@@ -127,6 +141,7 @@ class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
                 self.api.update_status(),
                 self.api.update_autoupdate(),
                 self.api.smart_home_switch(),
+                self.api.api_request("GET", "/api/apps/list"),
                 return_exceptions=True,
             )
         except BusyBarAPIError as err:
@@ -172,6 +187,14 @@ class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
         ):
             snapshot.update_available_version = parsed_update.check.available_version
 
+        apps = self.data.apps if self.data else ()
+        try:
+            if isinstance(apps_result, BaseException):
+                raise apps_result
+            apps = parse_apps(apps_result)
+        except (BusyBarError, ValueError) as err:
+            LOGGER.debug("Could not list BUSY Bar apps: %s", err)
+
         data = BusyBarData(
             snapshot=snapshot,
             timer=timer,
@@ -180,6 +203,7 @@ class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
             autoupdate=None if isinstance(autoupdate, BaseException) else autoupdate,
             smart_home=None if isinstance(smart_home, BaseException) else smart_home,
             screen_revision=self.data.screen_revision if self.data else 0,
+            apps=apps,
         )
         self._update_repairs(data)
         return data
@@ -629,6 +653,34 @@ class BusyBarCoordinator(DataUpdateCoordinator[BusyBarData]):
         await self._async_command(
             self.api.input(types.InputKey(key)), f"send {key} key"
         )
+        await self.async_request_refresh()
+
+    async def async_launch_app(self, app_id: str) -> None:
+        """Launch an installed app on the device."""
+        await self.async_cancel_effect()
+        await self.async_cancel_game()
+        try:
+            await self.api.api_request(
+                "POST", "/api/apps/launch", params={"app_id": app_id}
+            )
+        except BusyBarAPIError as err:
+            raise HomeAssistantError(
+                f"Could not launch app {app_id}: {err.error}"
+            ) from err
+        except BusyBarError as err:
+            raise HomeAssistantError(f"Could not launch app {app_id}: {err}") from err
+        await self.async_request_refresh()
+
+    async def async_quit_app(self) -> None:
+        """Quit the running app; having none running is not a failure."""
+        try:
+            await self.api.api_request("POST", "/api/apps/quit")
+        except BusyBarAPIError as err:
+            if err.status_code == 409:
+                return
+            raise HomeAssistantError(f"Could not quit the app: {err.error}") from err
+        except BusyBarError as err:
+            raise HomeAssistantError(f"Could not quit the app: {err}") from err
         await self.async_request_refresh()
 
     async def async_play_sound(

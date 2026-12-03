@@ -12,7 +12,10 @@
       "start_custom": {"default": "mdi:timer-play-outline"},
       "stop": {"default": "mdi:stop-circle-outline"}
     },
-    "select": {"scene": {"default": "mdi:palette"}},
+    "select": {
+      "app": {"default": "mdi:apps"},
+      "scene": {"default": "mdi:palette"}
+    },
     "text": {"message": {"default": "mdi:message-badge"}}
   }
 }
